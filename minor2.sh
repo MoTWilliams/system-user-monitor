@@ -30,14 +30,18 @@ show_current_users() {
     
     log_outs=$(comm -23 <(echo "$old_users") <(echo "$curr_users"))
 
+    # Because gawk does not use global variables, the hostname bust be read into
+    # a gawk variable and then used in the print statement.
     if [ -n "$log_outs" ]; then
-        echo "$log_outs" | gawk '{ print $1 " logged out of " $(hostname) }'
+        echo "$log_outs" | gawk -v host="$(hostname)" \
+                                '{ print $1 " logged out of " host }'
     fi
 
     log_ins=$(comm -13 <(echo "$old_users") <(echo "$curr_users"))
 
     if [ -n "$log_ins" ]; then
-        echo "$log_ins" | gawk '{ print $1 " logged in to " $(hostname) }'
+        echo "$log_ins" | gawk -v host="$(hostname)" \
+                                '{ print $1 " logged in to " host }'
     fi
 
     # Wait ten seconds
@@ -48,7 +52,9 @@ show_current_users() {
 }
 
 # Main
-echo "Monitoring users logged in to `hostname`"
+host="`hostname`"
+
+echo "Monitoring users logged in to $host"
 echo "`date`) Initial # users: `who | wc -l`"
 
 while true; do
