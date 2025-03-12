@@ -17,31 +17,33 @@ confirm_exit() {
 
 # Prints the users that have logged in and out since last iteration
 show_current_users() {
-    # Store the list of current users as a single string, separated my newlines.
-    # Items in the string must be sorted to use the `comm` command later on.
+    # Store the list of current users and their login times as a single string,
+    # separated by newlines. Usernames must be sorted alphabetically to use the
+    # `comm` command later on.
     curr_users=$(who | gawk '{ print $1, $3, $4 }' | sort -k1)
-    
-    # Assign the value if curr_users to old_users if old_users is empty. This
-    # is to initialize old_users in the first iteration. Double quotes ensure
-    # that newlines are preserved during assignment.
+
+    # Initialize old_users as an empty string if it does not exist yet.
     if [ -z "$old_users" ]; then
-        old_users="$curr_users"
+        old_users=""
     fi
     
+    # GET LOG-OUTS
+
+    # Users unique to old_users have logged out since last iteration
     log_outs=$(comm -23 <(echo "$old_users") <(echo "$curr_users"))
 
-    # Because gawk does not use global variables, the hostname bust be read into
-    # a gawk variable and then used in the print statement.
-    if [ -n "$log_outs" ]; then
-        echo "$log_outs" | gawk -v host="$(hostname)" \
-                                '{ print $1 " logged out of " host }'
-    fi
+    # TO-DO: write code to get logout times from `last` log
 
+    # GET LOG-INS
+
+    # Users unique to curr_users have logged in since last iteration
     log_ins=$(comm -13 <(echo "$old_users") <(echo "$curr_users"))
 
+    # Print the log-ins. Because `gawk` does not use the global variables, it
+    # must store the hostname in a variable to use in the print statement.
     if [ -n "$log_ins" ]; then
         echo "$log_ins" | gawk -v host="$(hostname)" \
-                                '{ print $1 " logged in to " host }'
+                                '{ print $1 " logged in to " host " at " $3 }'
     fi
 
     # Wait ten seconds
@@ -52,7 +54,7 @@ show_current_users() {
 }
 
 # Main
-host="`hostname`"
+host="$(hostname)"
 
 echo "Monitoring users logged in to $host"
 echo "`date`) Initial # users: `who | wc -l`"
