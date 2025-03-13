@@ -29,7 +29,6 @@ show_events() {
     gawk -v old_time="$old_epoch_time" '
         # Convert a month to a number
         function mo_to_num(month) {
-#            print "DEBUG: Month to convert: " month
 
             # Create an array of months, so they can be accessed by index
             months="Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec"
@@ -38,7 +37,6 @@ show_events() {
             # Get the number of the month
             for (i=1; i<=12; i++) {
                 if (month==mo_array[i]) {
-#                    print "DEBUG: Converted month: " i
                     return i
                 }
             }
@@ -47,31 +45,23 @@ show_events() {
             return 0
         }
 
-        # Convert time to epoch (seconds since midnight 1-1-1970)
+        # Convert time to epoch for comparison
         function to_epoch(yr, mo, day, time) {
             split(time,hms,":")
-#            print "DEBUG: yr=" yr " mo=" mo " day=" day " time=" hms[1] ":" hms[2] ":" hms[3]
             time_to_convert=yr " " mo " " day " " hms[1] " " hms[2] " " hms[3]
-#            print "DEBUG: time_to_convert=" time_to_convert
             return mktime(time_to_convert)
         }
 
         $1!="wtmp" && $1!="" {
-#            print "DEBUG: Login time to convert: " $8, mo_to_num($5), $6, $7
             login_time=to_epoch($8, mo_to_num($5), $6, $7)
             if ($9!="still") {
-#                print "DEBUG: Logout time to convert: " $14, mo_to_num($11), $12, $13
                 logout_time=to_epoch($14, mo_to_num($11), $12, $13)
             }
-
-#            print "DEBUG:  User: " $1 "  login: " login_time "  logout: " logout_time "  threshold: " old_time
-#            print ""
 
             if (login_time>=old_time)
                 print $1 ": " $4, $5, $6, $7, $8,  "(login)"
             
             if ($9!="still" && logout_time>=old_time)
-#            if ($9!="still")
                 print $1 ": " $10, $11, $12, $13, $14, "(logout)"
         }
     ' |
