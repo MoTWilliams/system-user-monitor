@@ -76,13 +76,16 @@ show_events() {
         }
 
         $1!="wtmp" && $1!="" {
-            # Store the login timestamp
+            # Store the login timestamp. Login times in the wtmp log have year
+            # in field $8, month at $5, day at $6, and HH:MM:SS time at $7.
             login_time=to_epoch($8, mo_to_num($5), $6, $7)
 
-            # Store the logout timestamp, if it exists. $9 is the field between
-            # login and logout times in the wtmp log. It will contain the
-            # character "-" if the user has logged out, and the word "still",
-            # if they are still logged in.
+            # Store the logout timestamp, if it exists. Logout times are
+            # displayed similarly to login times in wtmp in fields $14, $11,
+            # $12, and $13, respectively. $9 is the field between login and
+            # logout times in the wtmp log. It will contain the character "-" if
+            # the user has logged out, and the word "still", if they are still
+            # logged in.
             if ($9!="still") {
                 logout_time=to_epoch($14, mo_to_num($11), $12, $13)
             }
