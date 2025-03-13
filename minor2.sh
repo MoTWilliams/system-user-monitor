@@ -16,51 +16,90 @@ confirm_exit() {
 }
 
 # Prints the users that have logged in and out since last iteration
-show_current_users() {
-    # Store the list of current users and their login times as a single string,
-    # separated by newlines. Usernames must be sorted alphabetically to use the
-    # `comm` command later on.
-    curr_users=$(who | gawk '{ print $1, $3, $4 }' | sort -k1)
+show_events() {
+    old_epoch_time=$(date -d "10 seconds ago" +"%s")
 
-    # Initialize old_users as an empty string if it does not exist yet.
-    if [ -z "$old_users" ]; then
-        old_users=""
-    fi
-    
-    # GET LOG-OUTS
+    # `date` Bash command doesn't work in `gawk`, so the conversion must be done
+    # in gawk
 
-    # Users unique to old_users have logged out since last iteration
-    log_outs=$(comm -23 <(echo "$old_users") <(echo "$curr_users"))
+    # https://www.gnu.org/software/gawk/manual/html_node/Definition-Syntax.html
+    # https://www.gnu.org/software/gawk/manual/html_node/String-Functions.html
+    # https://www.gnu.org/software/gawk/manual/html_node/Time-Functions.html
+    last -F --since "9 hours ago" | 
+    gawk -v old_time="$old_epoch_time" '
+        # Convert a month to a number
+        function mo_to_num(month) {
+#            print "DEBUG: Month to convert: " month
 
-    # TO-DO: write code to get logout times from `last` log
+            # Create an array of months, so they can be accessed by index
+            months="Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec"
+            split(months, mo_array, " ")
+            
+            # Get the number of the month
+            for (i=1; i<=12; i++) {
+                if (month==mo_array[i]) {
+#                    print "DEBUG: Converted month: " i
+                    return i
+                }
+            }
 
-    # GET LOG-INS
+            # In case the function fails
+            return 0
+        }
 
-    # Users unique to curr_users have logged in since last iteration
-    log_ins=$(comm -13 <(echo "$old_users") <(echo "$curr_users"))
+        # Convert time to epoch (seconds since midnight 1-1-1970)
+        function to_epoch(yr, mo, day, time) {
+            split(time,hms,":")
+#            print "DEBUG: yr=" yr " mo=" mo " day=" day " time=" hms[1] ":" hms[2] ":" hms[3]
+            time_to_convert=yr " " mo " " day " " hms[1] " " hms[2] " " hms[3]
+#            print "DEBUG: time_to_convert=" time_to_convert
+            return mktime(time_to_convert)
+        }
 
-    # Print the log-ins. Because `gawk` does not use the global variables, it
-    # must store the hostname in a variable to use in the print statement.
-    if [ -n "$log_ins" ]; then
-        echo "$log_ins" | gawk -v host="$(hostname)" \
-                                '{ print $1 " logged in to " host " at " $3 }'
-    fi
+        $1!="wtmp" && $1!="" {
+#            print "DEBUG: Login time to convert: " $8, mo_to_num($5), $6, $7
+            login_time=to_epoch($8, mo_to_num($5), $6, $7)
+            if ($9!="still") {
+#                print "DEBUG: Logout time to convert: " $14, mo_to_num($11), $12, $13
+                logout_time=to_epoch($14, mo_to_num($11), $12, $13)
+            }
 
-    # Wait ten seconds
-    sleep 10
+#            print "DEBUG:  User: " $1 "  login: " login_time "  logout: " logout_time "  threshold: " old_time
+#            print ""
 
-    # Store the current users in a variable for comparison in the next iteration
-    old_users="$curr_users" 
+            if (login_time>=old_time)
+                print $1 ": " $4, $5, $6, $7, $8,  "(login)"
+            
+            if ($9!="still" && logout_time>=old_time)
+#            if ($9!="still")
+                print $1 ": " $10, $11, $12, $13, $14, "(logout)"
+        }
+    ' |
+    sort -k6,6n -k3,3M -k4,4n -k5,5n |
+    gawk -v host="$(hostname)" '
+        {
+        username=gensub(/:/, "", 1, $1)
+        where=""
+
+        if ($7=="(login)")
+            where="in to"
+
+        if ($7=="(logout)")
+            where="out of"
+        
+        print username " logged " where, host
+        }
+    '
 }
 
 # Main
-host="$(hostname)"
 
-echo "Monitoring users logged in to $host"
+echo "Monitoring users logged in to `hostname`"
 echo "`date`) Initial # users: `who | wc -l`"
 
 while true; do
-    show_current_users
+    sleep 10
+    show_events
 
     # Print the number of users currently logged into the system
     echo "`date`) # users: `who | wc -l`"
