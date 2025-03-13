@@ -42,6 +42,7 @@ show_events() {
     # https://www.gnu.org/software/gawk/manual/html_node/String-Functions.html
     # https://www.gnu.org/software/gawk/manual/html_node/Time-Functions.html
 
+    # `-v` stores old_epoch_time in a variable that can be accessed by gawk
     gawk -v old_time="$old_epoch_time" '
         
         # Convert a month to a number
@@ -75,6 +76,9 @@ show_events() {
             return mktime(time_to_convert)
         }
 
+        # The wtmp log ends with some blank lines and a line beginning with
+        # "wtmp". The condition on this block excludes those lines from
+        # processing.
         $1!="wtmp" && $1!="" {
             # Store the login timestamp. Login times in the wtmp log have year
             # in field $8, month at $5, day at $6, and HH:MM:SS time at $7.
@@ -96,7 +100,7 @@ show_events() {
             if (login_time>=old_time)
                 print $1 ": " $4, $5, $6, $7, $8,  "(login)"
             
-            if ($9!="still" && logout_time>=old_time)
+            if (logout_time>=old_time)
                 print $1 ": " $10, $11, $12, $13, $14, "(logout)"
         }
     ' |
